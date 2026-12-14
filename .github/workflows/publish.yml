@@ -1,0 +1,98 @@
+name: Publish Package Source
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout g80-source
+        uses: actions/checkout@v4
+
+      - name: Checkout g80-platform
+        uses: actions/checkout@v4
+        with:
+          repository: VladislavEkimtcov/g80-platform
+          path: platform
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify index and packages
+        run: G80_PLATFORM=platform python3 tools/g80source.py check
+
+  publish:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout g80-source
+        uses: actions/checkout@v4
+
+      - name: Checkout g80-platform
+        uses: actions/checkout@v4
+        with:
+          repository: VladislavEkimtcov/g80-platform
+          path: platform
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify index and packages
+        run: G80_PLATFORM=platform python3 tools/g80source.py check
+
+      - name: Sign index.json
+        env:
+          G80_INDEX_SEED: ${{ secrets.G80_INDEX_SEED }}
+          G80_PLATFORM: platform
+        run: |
+          if [ -z "${G80_INDEX_SEED:-}" ]; then
+            echo "::error::G80_INDEX_SEED repository secret is missing; see keys/README.md" >&2
+            exit 1
+          fi
+          python3 tools/g80source.py sign
+          if [ -f keys/g80-source.pub ]; then
+            PYTHONPATH=platform/g80card python3 -m g80card index-check index.json --sig index.json.minisig --pub keys/g80-source.pub
+          fi
+
+      - name: Stage _site directory
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.json index.json.minisig _site/
+          if [ -f keys/g80-source.pub ]; then
+            cp keys/g80-source.pub _site/
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
