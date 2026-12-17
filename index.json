@@ -2,6 +2,80 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-14T06:46:00Z",
-  "packages": []
+  "updated": "2026-12-17T22:18:16Z",
+  "packages": [
+    {
+      "id": "carplay",
+      "name": "CarPlay",
+      "version": "1.1.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-carplay/releases/download/v1.1.0/carplay-1.1.0.g80pkg",
+      "sha256": "71775f76084bcf99b8ff80f25ccf14c4b01b34bac43ef22370bd1f90c74049af",
+      "size": 238387,
+      "requires": {
+        "core": ">=1.6.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd"
+      ],
+      "description": "Apple CarPlay over USB for the Genesis G80."
+    },
+    {
+      "id": "durak",
+      "name": "Durak",
+      "version": "1.0.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-durak/releases/download/v1.0.0/durak-1.0.0.g80pkg",
+      "sha256": "ef5e4c938533a2cf3ac6be81404d49d50e61fac9859750458b932d378f25ba7f",
+      "size": 59246,
+      "requires": {
+        "core": ">=1.5.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "The Russian card game Durak against the car."
+    },
+    {
+      "id": "g80.core",
+      "name": "G80 Core",
+      "version": "1.6.1",
+      "type": "system",
+      "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.6.1/g80.core-1.6.1.g80pkg",
+      "sha256": "665ab7be38b63483b4a283af3016ad83974e9381ea008c3ca08c11c6e91ae383",
+      "size": 198925,
+      "cars": [],
+      "media": [
+        "sd",
+        "usb"
+      ]
+    },
+    {
+      "id": "q20",
+      "name": "20 Questions",
+      "version": "1.0.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-q20/releases/download/v1.0.0/q20-1.0.0.g80pkg",
+      "sha256": "966b85cf22fa63a8f2b0d22b76a96d5dcd2e1c5f19de298709768d1db33aa307",
+      "size": 1516573,
+      "requires": {
+        "core": ">=1.5.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "20 Questions: think of a thing, the car guesses it."
+    }
+  ]
 }
