@@ -145,6 +145,46 @@ class G80SourceTests(unittest.TestCase):
     def _read_index(self) -> Dict[str, object]:
         return json.loads((self.repo_copy / "index.json").read_text(encoding="utf-8"))
 
+    def test_init_makes_a_new_source(self) -> None:
+        seed_out = self.tmp_path / "my.seed"
+        proc = subprocess.run(
+            [sys.executable, str(self.repo_copy / "tools" / "g80source.py"), "init", "--name", "Sam's Apps",
+             "--maintainer", "Sam", "--seed-out", str(seed_out)],
+            capture_output=True, text=True, env={**os.environ, "G80_PLATFORM": str(PLATFORM_ROOT)},
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(oct(seed_out.stat().st_mode & 0o777), "0o600")
+        seed = bytes.fromhex(seed_out.read_text(encoding="utf-8").strip())
+        pub = (self.repo_copy / "keys" / "g80-source.pub").read_text(encoding="utf-8")
+        self.assertEqual(pub, g80card.pubkey_text(seed))
+        self.assertNotEqual(pub, (REPO_ROOT / "keys" / "g80-source.pub").read_text(encoding="utf-8"))
+        index = json.loads((self.repo_copy / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual((index["name"], index["maintainer"], index["packages"]), ("Sam's Apps", "Sam", []))
+        g80card.parse_index((self.repo_copy / "index.json").read_bytes())
+        # a second init never overwrites the seed
+        again = subprocess.run(
+            [sys.executable, str(self.repo_copy / "tools" / "g80source.py"), "init", "--name", "x",
+             "--seed-out", str(seed_out)],
+            capture_output=True, text=True, env={**os.environ, "G80_PLATFORM": str(PLATFORM_ROOT)},
+        )
+        self.assertEqual(again.returncode, 1)
+        self.assertEqual(bytes.fromhex(seed_out.read_text(encoding="utf-8").strip()), seed)
+
+    def test_init_refuses_the_default_source(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.repo_copy)], check=True)
+        subprocess.run(["git", "-C", str(self.repo_copy), "remote", "add", "origin",
+                        "https://github.com/VladislavEkimtcov/g80-source.git"], check=True)
+        before = (self.repo_copy / "keys" / "g80-source.pub").read_text(encoding="utf-8")
+        proc = subprocess.run(
+            [sys.executable, str(self.repo_copy / "tools" / "g80source.py"), "init", "--name", "x",
+             "--seed-out", str(self.tmp_path / "x.seed")],
+            capture_output=True, text=True, env={**os.environ, "G80_PLATFORM": str(PLATFORM_ROOT)},
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("default source", proc.stderr)
+        self.assertEqual((self.repo_copy / "keys" / "g80-source.pub").read_text(encoding="utf-8"), before)
+        self.assertFalse((self.tmp_path / "x.seed").exists())
+
     def test_empty_check_offline(self) -> None:
         proc = self._run_cli("check", "--offline")
         self.assertEqual(proc.returncode, 0, msg=proc.stderr + proc.stdout)

@@ -325,6 +325,65 @@ def cmd_sign(index_path: Path) -> int:
     return proc.returncode
 
 
+OWNER_SOURCE = "VladislavEkimtcov/g80-source"  # the default source the installer ships with
+
+
+def _origin_url(repo_root: Path) -> str:
+    try:
+        proc = subprocess.run(["git", "-C", str(repo_root), "remote", "get-url", "origin"],
+                              capture_output=True, text=True, check=False)
+    except OSError:
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def cmd_init(args: argparse.Namespace, index_path: Path) -> int:
+    """Turn a copy of this repository into the developer's own source: new key, empty index, their name."""
+    origin = _origin_url(REPO_ROOT)
+    if OWNER_SOURCE.lower() in origin.lower():
+        sys.stderr.write(
+            f"g80source init: this is {OWNER_SOURCE}, the default source every installer trusts; "
+            "init would replace its key and empty its index. Run it in your own copy "
+            "(GitHub: Use this template).\n"
+        )
+        return 1
+    name = args.name.strip()
+    if not name:
+        sys.stderr.write("g80source init: --name must not be empty\n")
+        return 1
+    seed_path = Path(args.seed_out).expanduser() if args.seed_out else (
+        Path.home() / ".config" / "g80" / f"{REPO_ROOT.name}.seed")
+    seed = os.urandom(32)
+    seed_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(seed_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        sys.stderr.write(f"g80source init: {seed_path} exists; move it away first (it may be your key)\n")
+        return 1
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(seed.hex() + "\n")
+    pub = g80card.pubkey_text(seed)
+    key_id = g80card.parse_pubkey(pub).key_id.hex()  # as the installer shows it ("Source key ID: ...")
+    (REPO_ROOT / "keys").mkdir(exist_ok=True)
+    (REPO_ROOT / "keys" / "g80-source.pub").write_text(pub, encoding="utf-8")
+    index: Dict[str, Any] = {"format": 1, "name": name, "updated": _utc_now_iso(), "packages": []}
+    if args.maintainer:
+        index["maintainer"] = args.maintainer
+    _write_index(index_path, index)
+    print(f"new source: {name}")
+    print(f"  public key  keys/g80-source.pub  (key id {key_id}: owners see this when they add your source)")
+    print(f"  secret seed {seed_path}  (0600, outside the repository; never commit it)")
+    print("next:")
+    print("  1. GitHub: Settings > Secrets and variables > Actions > New repository secret")
+    print(f"     G80_INDEX_SEED = the line in {seed_path}; then keep the seed somewhere safe offline")
+    print("  2. GitHub: Settings > Pages > Source: GitHub Actions")
+    print("  3. git add index.json keys/g80-source.pub && git commit -m 'my source' && git push")
+    print("  4. release your app (its repo's release workflow), then:")
+    print("     python3 tools/g80source.py add <release asset URL of your .g80pkg> && git commit -am 'list my app' && git push")
+    print("  5. tell owners your address: https://<you>.github.io/<this repo>/  (G80 Apps > Sources > add)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="g80source",
@@ -350,6 +409,11 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("version", nargs="?", default=None, help="Optional semver version to remove")
 
     sub.add_parser("sign", help="Sign index.json via g80card index-sign using G80_INDEX_SEED")
+
+    ini = sub.add_parser("init", help="Make a copy of this repo your own source: new key, empty index")
+    ini.add_argument("--name", required=True, help="Your source's name, shown to owners")
+    ini.add_argument("--maintainer", default=None, help="Your name (optional)")
+    ini.add_argument("--seed-out", default=None, help="Where the secret seed goes (default ~/.config/g80/<repo>.seed)")
     return parser
 
 
@@ -366,6 +430,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_remove(args, index_path)
     if args.cmd == "sign":
         return cmd_sign(index_path)
+    if args.cmd == "init":
+        return cmd_init(args, index_path)
     return 2
 
 

@@ -31,14 +31,43 @@ The default source and its public key (`keys/g80-source.pub`) ship with the inst
 
 4. Commit `index.json` and push to `main`. GitHub Actions runs `check`, signs `index.json` using the `G80_INDEX_SEED` repository secret, and publishes `index.json`, `index.json.minisig`, and `g80-source.pub` to GitHub Pages.
 
-## Hosting your own source
+## Start your own source (developers)
 
-Anyone can publish an independent package source:
+This repository is a **template**: your own source is a copy of it with your key and your list. Owners add
+your source's address in **G80 Apps → Sources**, see its name and key ID, and tick "I trust this source".
 
-1. Create a repository with the same layout (`index.json`, `tools/g80source.py`, `.github/workflows/publish.yml`, `keys/`).
-2. Generate your own Ed25519 signing key following [keys/README.md](keys/README.md), save the 64-hex seed as the `G80_INDEX_SEED` Actions secret, and commit only your `.pub` file.
-3. Enable GitHub Pages (source: **GitHub Actions**) in repository settings.
-4. Add your packages with `tools/g80source.py add` and share your Pages base URL (`https://<owner>.github.io/<repo>/`). Owners can add the URL in **G80 Apps Installer** and verify the key fingerprint on first use.
+1. On GitHub, **Use this template → Create a new repository** (public, any name, e.g. `my-g80-source`). Clone
+   it next to `g80-platform`:
+
+   ```bash
+   git clone https://github.com/<you>/my-g80-source && git clone https://github.com/VladislavEkimtcov/g80-platform
+   cd my-g80-source
+   ```
+
+2. Make it yours: a new signing key and an empty list under your name.
+
+   ```bash
+   python3 tools/g80source.py init --name "Sam's G80 Apps" --maintainer "Sam"
+   ```
+
+   The public key goes to `keys/g80-source.pub`; the secret seed to `~/.config/g80/<repo>.seed` (outside the
+   repository). `init` refuses to run in `VladislavEkimtcov/g80-source` itself.
+3. On GitHub: **Settings → Secrets and variables → Actions → New repository secret** `G80_INDEX_SEED` = the
+   seed's one line; then keep the seed offline (password manager) and delete the file. **Settings → Pages →
+   Source: GitHub Actions.**
+4. `git add index.json keys/g80-source.pub && git commit -m "my source" && git push`. The workflow checks,
+   signs and publishes `https://<you>.github.io/my-g80-source/`.
+5. Release your app the way the `g80-app-*` repositories do (tag `v<version>`; their release workflow
+   builds the `.g80pkg` and attaches it), then list it:
+
+   ```bash
+   python3 tools/g80source.py add https://github.com/<you>/<your-app>/releases/download/v1.0.0/<id>-1.0.0.g80pkg
+   git commit -am "list <id> 1.0.0" && git push
+   ```
+
+6. Tell owners the address and your key ID (`init` prints it; the installer shows the same string).
+
+Everything runs on Python 3.9+ with the standard library and a `g80-platform` checkout; nothing to install.
 
 ## CLI & Tests
 
@@ -47,5 +76,6 @@ python3 tools/g80source.py check [--offline]
 python3 tools/g80source.py add <url-or-local-path> [--url <public-url>] [--description <text>]
 python3 tools/g80source.py remove <id> [<version>]
 python3 tools/g80source.py sign
+python3 tools/g80source.py init --name <name> [--maintainer <you>] [--seed-out <file>]   # your own copy only
 python3 tests/test_g80source.py
 ```
