@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-17T22:18:16Z",
+  "updated": "2026-12-20T16:24:44Z",
   "packages": [
     {
       "id": "carplay",
@@ -51,6 +51,20 @@
       "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.6.1/g80.core-1.6.1.g80pkg",
       "sha256": "665ab7be38b63483b4a283af3016ad83974e9381ea008c3ca08c11c6e91ae383",
       "size": 198925,
+      "cars": [],
+      "media": [
+        "sd",
+        "usb"
+      ]
+    },
+    {
+      "id": "g80.core",
+      "name": "G80 Core",
+      "version": "1.6.2",
+      "type": "system",
+      "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.6.2/g80.core-1.6.2.g80pkg",
+      "sha256": "25662187e91199f838549d2ac2354d3317cb0e36be655cdcc57039053992a536",
+      "size": 199285,
       "cars": [],
       "media": [
         "sd",
