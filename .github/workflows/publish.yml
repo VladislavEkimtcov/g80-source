@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test the source tool
+        run: G80_PLATFORM="$PWD/platform" python3 tests/test_g80source.py
+
       - name: Verify index and packages
         run: G80_PLATFORM=platform python3 tools/g80source.py check
 
@@ -58,6 +61,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Test the source tool
+        run: G80_PLATFORM="$PWD/platform" python3 tests/test_g80source.py
 
       - name: Verify index and packages
         run: G80_PLATFORM=platform python3 tools/g80source.py check

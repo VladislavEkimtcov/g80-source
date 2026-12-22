@@ -76,6 +76,11 @@ class G80SourceTests(unittest.TestCase):
             media=["sd"],
             filename="beta-2.1.0.g80pkg",
         )
+        # these tests are about the tool: they start from an empty list, whatever the real one holds
+        index_path = self.repo_copy / "index.json"
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        index["packages"] = []
+        index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
