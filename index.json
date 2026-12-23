@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-23T00:26:55Z",
+  "updated": "2026-12-23T06:36:28Z",
   "packages": [
     {
       "id": "broadsheet",
@@ -237,6 +237,20 @@
       "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.9.2/g80.core-1.9.2.g80pkg",
       "sha256": "f7fe0103d18dabf36c84c8490abe1a27eaa74fce019987d50e652ebb987d2dbf",
       "size": 210296,
+      "cars": [],
+      "media": [
+        "sd",
+        "usb"
+      ]
+    },
+    {
+      "id": "g80.core",
+      "name": "G80 Core",
+      "version": "1.9.3",
+      "type": "system",
+      "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.9.3/g80.core-1.9.3.g80pkg",
+      "sha256": "f75c734629cb07eab7aab492edeed42c8b4b53d9e7ea99c974394f454d4f345a",
+      "size": 211539,
       "cars": [],
       "media": [
         "sd",
