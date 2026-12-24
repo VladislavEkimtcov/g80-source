@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-23T23:51:13Z",
+  "updated": "2026-12-24T08:33:17Z",
   "packages": [
     {
       "id": "broadsheet",
@@ -367,6 +367,26 @@
         "usb"
       ],
       "description": "20 Questions: think of a thing, the car guesses it."
+    },
+    {
+      "id": "surround",
+      "name": "Surround",
+      "version": "0.4.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-surround/releases/download/v0.4.0/surround-0.4.0.g80pkg",
+      "sha256": "926d3ba53a32be9ccd4483d82e1c2249a10117f688d9837c12f16f79959e9c23",
+      "size": 763550,
+      "requires": {
+        "core": ">=1.11.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "5.1 albums from the card through the car's own amplifier, with covers, Cover Flow and a sound check."
     }
   ]
 }
