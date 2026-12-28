@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-25T00:05:49Z",
+  "updated": "2026-12-28T20:22:03Z",
   "packages": [
     {
       "id": "broadsheet",
@@ -236,6 +236,26 @@
       "description": "The Russian card game Durak against the car."
     },
     {
+      "id": "durak",
+      "name": "Durak",
+      "version": "1.2.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-durak/releases/download/v1.2.0/durak-1.2.0.g80pkg",
+      "sha256": "6ac6a2aca8b035c7a6e5078dd8da6dd7828f65502616545d894c085f32bea21e",
+      "size": 71362,
+      "requires": {
+        "core": ">=1.5.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "The Russian card game Durak against the car."
+    },
+    {
       "id": "g80.core",
       "name": "G80 Core",
       "version": "1.6.1",
@@ -389,6 +409,26 @@
       "url": "https://github.com/VladislavEkimtcov/g80-app-q20/releases/download/v1.1.0/q20-1.1.0.g80pkg",
       "sha256": "526b7933b70861e9c7a818a0b873e2f36b3152295402dd9f61fff499aedc00d4",
       "size": 1527204,
+      "requires": {
+        "core": ">=1.5.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "20 Questions: think of a thing, the car guesses it."
+    },
+    {
+      "id": "q20",
+      "name": "20 Questions",
+      "version": "1.2.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-q20/releases/download/v1.2.0/q20-1.2.0.g80pkg",
+      "sha256": "468bf2314aae6ed75e8c25ee8db28558d511e050e319aa529f41ffd5df0df8c2",
+      "size": 1529981,
       "requires": {
         "core": ">=1.5.0"
       },
