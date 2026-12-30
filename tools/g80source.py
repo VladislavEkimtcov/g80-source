@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -304,6 +305,24 @@ def cmd_remove(args: argparse.Namespace, index_path: Path) -> int:
     return 0
 
 
+def _sign_community(index_path: Path) -> int:
+    """Build community.json from community/*.json and sign it with the same key as the index."""
+    seed_hex = os.environ.get("G80_INDEX_SEED", "").strip()
+    try:
+        data = _build_community(sorted(_community_dir(index_path).glob("*.json")), _utc_now_iso())
+        raw = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        sig = g80card.sign_minisig(bytes.fromhex(seed_hex), raw,
+                                   trusted_comment=f"timestamp:{int(time.time())} file:community.json")
+    except ValueError as exc:
+        sys.stderr.write(f"g80source sign: community.json: {exc}\n")
+        return 1
+    out = index_path.parent / "community.json"
+    out.write_bytes(raw)
+    (index_path.parent / "community.json.minisig").write_text(sig, encoding="utf-8")
+    print(f"signed community.json ({len(data['sources'])} source(s))")
+    return 0
+
+
 def cmd_sign(index_path: Path) -> int:
     env = os.environ.copy()
     existing_pp = env.get("PYTHONPATH", "")
@@ -322,7 +341,142 @@ def cmd_sign(index_path: Path) -> int:
         env=env,
         check=False,
     )
-    return proc.returncode
+    if proc.returncode != 0:
+        return proc.returncode
+    return _sign_community(index_path)
+
+
+def _community_dir(index_path: Path) -> Path:
+    return index_path.parent / "community"
+
+
+def _build_community(files: List[Path], updated: str) -> Dict[str, Any]:
+    """The list the installer reads, from one file per source (spec 91 section 5)."""
+    entries: List[Dict[str, Any]] = []
+    for path in files:
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+            g80card.parse_community(json.dumps({"format": 1, "updated": updated, "sources": [entry]}))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
+        entries.append(entry)
+    entries.sort(key=lambda e: (e["name"].lower(), e["url"]))
+    data = {"format": 1, "updated": updated, "sources": entries}
+    g80card.parse_community(json.dumps(data))  # the rules between entries: no source twice
+    return data
+
+
+def _get(url: str, max_bytes: int) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "g80source/1.0"})
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+        data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"{url} is larger than {max_bytes} bytes")
+    return data
+
+
+def _check_listed_source(entry: Dict[str, Any], own_ids: Dict[str, str], tmpdir: Path,
+                         local_dir: Optional[Path] = None) -> List[str]:
+    """What an owner would get from this source: signed by the listed key, apps only, no id of ours."""
+    if entry["url"].lower().startswith("https://vladislavekimtcov.github.io/g80-source/"):
+        raise ValueError("this is the default source; list your own")
+    if local_dir is not None:
+        index_bytes = (local_dir / "index.json").read_bytes()
+        sig = (local_dir / "index.json.minisig").read_text(encoding="utf-8")
+    else:
+        index_bytes = _get(entry["url"] + "index.json", 1024 * 1024)
+        sig = _get(entry["url"] + "index.json.minisig", 16384).decode("utf-8")
+        _get(entry["repo"], 16 * 1024 * 1024)  # the code must be readable without an account
+    index = g80card.verify_and_parse_index(index_bytes, sig, g80card.pubkey_text_from_line(entry["pubkey"]))
+    if not index["packages"]:
+        raise ValueError("the source lists no apps yet; list a release first")
+    lines = []
+    for n, pkg in enumerate(index["packages"]):
+        if pkg["type"] != "app":
+            raise ValueError(f"{pkg['id']}: a third-party source may list apps only, not the system")
+        if pkg["id"] in own_ids:
+            raise ValueError(f"app id {pkg['id']!r} belongs to {own_ids[pkg['id']]}; choose another id")
+        name = urlsplit(pkg["url"]).path.rsplit("/", 1)[-1]
+        if local_dir is not None:
+            path = local_dir / name
+        else:
+            path = tmpdir / f"{n}.g80pkg"
+            _download_file(pkg["url"], path, max_bytes=int(pkg["size"]) + DOWNLOAD_CAP_OVERHEAD)
+        _verify_package_file(pkg, path)
+        lines.append(f"{pkg['id']} {pkg['version']}")
+    return lines
+
+
+CHECK_ERRORS = (g80card.PackageError, g80card.MinisignError, ValueError, OSError, HTTPException)
+
+
+def cmd_community_check(args: argparse.Namespace, index_path: Path) -> int:
+    folder = _community_dir(index_path)
+    everything = sorted(folder.glob("*.json"))
+    try:
+        data = _build_community(everything, _utc_now_iso())
+    except ValueError as exc:
+        print(f"FAIL {exc}")
+        return 1
+    print(f"OK community/: {len(data['sources'])} source(s), the entries follow the rules")
+    if args.offline:
+        return 0
+    wanted = [Path(f).name for f in args.files]
+    unknown = [n for n in wanted if not (folder / n).is_file()]
+    if unknown:
+        print(f"FAIL no such file in community/: {', '.join(unknown)}")
+        return 1
+    own_ids = {p["id"]: "the default source" for p in g80card.parse_index(index_path.read_bytes())["packages"]}
+    own_ids["g80.core"] = "the default source"
+    local_dir = Path(args.local_dir) if args.local_dir else None
+    failures = 0
+    for path in everything:
+        if wanted and path.name not in wanted:
+            continue
+        entry = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            with tempfile.TemporaryDirectory(prefix="g80source-community.") as tmp:
+                apps = _check_listed_source(entry, own_ids, Path(tmp), local_dir)
+            print(f"OK {path.name}: {entry['name']}: {', '.join(apps)}")
+        except CHECK_ERRORS as exc:
+            failures += 1
+            print(f"FAIL {path.name}: {exc}")
+    return 1 if failures else 0
+
+
+def cmd_enroll(args: argparse.Namespace, index_path: Path) -> int:
+    """Write community/<name>.json for a published source: name, maintainer and key come from the source."""
+    url = args.url if args.url.endswith("/") else args.url + "/"
+    try:
+        if not url.startswith("https://"):
+            raise ValueError("the source's address must start with https://")
+        local_dir = Path(args.local_dir) if args.local_dir else None
+        if local_dir is not None:
+            index = g80card.parse_index((local_dir / "index.json").read_bytes())
+            pub = (local_dir / "g80-source.pub").read_text(encoding="utf-8")
+        else:
+            index = g80card.parse_index(_get(url + "index.json", 1024 * 1024))
+            pub = _get(url + "g80-source.pub", 16384).decode("utf-8")
+        g80card.parse_pubkey(pub)
+        maintainer = args.maintainer or index.get("maintainer")
+        if not maintainer:
+            raise ValueError("the source names no maintainer: pass --maintainer")
+        entry = {"name": index["name"], "maintainer": maintainer, "url": url, "repo": args.repo,
+                 "pubkey": pub.splitlines()[1].strip(), "description": args.description}
+        parts = urlsplit(url)
+        slug = "-".join([parts.netloc.lower().split(".")[0]] + [p for p in parts.path.split("/") if p])
+        slug = "".join(ch if ch.isalnum() and ch.isascii() or ch in "-_" else "-" for ch in slug)
+        g80card.parse_community(json.dumps({"format": 1, "updated": _utc_now_iso(), "sources": [entry]}))
+    except CHECK_ERRORS as exc:
+        sys.stderr.write(f"g80source enroll: {exc}\n")
+        return 1
+    folder = _community_dir(index_path)
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{slug}.json"
+    path.write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote community/{path.name}")
+    return cmd_community_check(
+        argparse.Namespace(offline=False, files=[path.name], local_dir=args.local_dir), index_path)
 
 
 OWNER_SOURCE = "VladislavEkimtcov/g80-source"  # the default source the installer ships with
@@ -370,6 +524,8 @@ def cmd_init(args: argparse.Namespace, index_path: Path) -> int:
     if args.maintainer:
         index["maintainer"] = args.maintainer
     _write_index(index_path, index)
+    for listed in _community_dir(index_path).glob("*.json"):
+        listed.unlink()  # the list of third-party sources lives in the default source only
     print(f"new source: {name}")
     print(f"  public key  keys/g80-source.pub  (key id {key_id}: owners see this when they add your source)")
     print(f"  secret seed {seed_path}  (0600, outside the repository; never commit it)")
@@ -381,6 +537,7 @@ def cmd_init(args: argparse.Namespace, index_path: Path) -> int:
     print("  4. release your app (its repo's release workflow), then:")
     print("     python3 tools/g80source.py add <release asset URL of your .g80pkg> && git commit -am 'list my app' && git push")
     print("  5. tell owners your address: https://<you>.github.io/<this repo>/  (G80 Apps > Sources > add)")
+    print(f"  6. optional: get on the list every installer shows: README of {OWNER_SOURCE}, 'Get your source listed'")
     return 0
 
 
@@ -408,7 +565,19 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("id", help="Package id to remove")
     rm.add_argument("version", nargs="?", default=None, help="Optional semver version to remove")
 
-    sub.add_parser("sign", help="Sign index.json via g80card index-sign using G80_INDEX_SEED")
+    sub.add_parser("sign", help="Sign index.json, and build and sign community.json, using G80_INDEX_SEED")
+
+    cc = sub.add_parser("community-check", help="Check the list of third-party sources (community/*.json)")
+    cc.add_argument("files", nargs="*", help="Only these files (default: all); the rules are checked for all")
+    cc.add_argument("--offline", action="store_true", help="Only the rules, without fetching the sources")
+    cc.add_argument("--local-dir", default=None, help=argparse.SUPPRESS)
+
+    en = sub.add_parser("enroll", help="Write community/<name>.json for your published source, then check it")
+    en.add_argument("url", help="Your source's address, e.g. https://<you>.github.io/my-g80-source/")
+    en.add_argument("--repo", required=True, help="https address where people can read your apps' source code")
+    en.add_argument("--description", required=True, help="One plain sentence for owners (at most 200 characters)")
+    en.add_argument("--maintainer", default=None, help="Your name (default: the one in your index.json)")
+    en.add_argument("--local-dir", default=None, help=argparse.SUPPRESS)
 
     ini = sub.add_parser("init", help="Make a copy of this repo your own source: new key, empty index")
     ini.add_argument("--name", required=True, help="Your source's name, shown to owners")
@@ -430,6 +599,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_remove(args, index_path)
     if args.cmd == "sign":
         return cmd_sign(index_path)
+    if args.cmd == "community-check":
+        return cmd_community_check(args, index_path)
+    if args.cmd == "enroll":
+        return cmd_enroll(args, index_path)
     if args.cmd == "init":
         return cmd_init(args, index_path)
     return 2

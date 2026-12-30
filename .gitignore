@@ -2,3 +2,5 @@
 *.key
 __pycache__/
 _site/
+community.json
+community.json.minisig

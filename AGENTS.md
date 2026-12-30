@@ -1,6 +1,6 @@
 # g80-source: what lives here
 
-Belongs here: the default G80 Apps package source (`index.json`), source tooling (`tools/g80source.py`), public key (`keys/g80-source.pub`), and GitHub Pages publish workflow.
+Belongs here: the default G80 Apps package source (`index.json`), source tooling (`tools/g80source.py`), public key (`keys/g80-source.pub`), the list of third-party sources (`community/`), and GitHub Pages publish workflow.
 
 Does NOT belong here → goes to:
 
@@ -15,7 +15,7 @@ Never commit: OEM firmware bytes (`.qm`, ELF from the car, images from the rootf
 
 Contracts: specs live in `g80-platform/specs`; change them there first, with a version bump and vectors.
 
-Tests before commit: `python3 tests/test_g80source.py && python3 tools/g80source.py check --offline`.
+Tests before commit: `python3 tests/test_g80source.py && python3 tools/g80source.py check --offline && python3 tools/g80source.py community-check --offline`.
 
 Versions: semver; bump in the same change (rules: `g80-platform/AGENTS.md`).
 
@@ -45,3 +45,23 @@ steps in order; each has a check. Ask the owner before anything that publishes (
    Check: the published `index.json` lists it and `index.json.minisig` changed.
 6. Tell the owner the address (`https://<owner>.github.io/<name>/`) and the key id; owners compare that id
    with the one G80 Apps shows when they add the source.
+
+## Getting a source on the list of third-party sources (agents)
+
+Needs a published source (the steps above, all checks passed) with at least one app, and the app's code in a
+public repository. Ask the person you work for before you open the pull request: it is public.
+
+1. Fork and clone the default source **as a second checkout** (not the person's own source):
+   `gh repo fork VladislavEkimtcov/g80-source --clone --fork-name g80-source-listing`, with `g80-platform` beside
+   it; `git switch -c list-<name>`.
+2. `python3 tools/g80source.py enroll https://<owner>.github.io/<name>/ --repo https://github.com/<owner>/<app> --description "<one plain sentence>"`.
+   Check: it prints `wrote community/<file>.json` and `OK <file>.json: ...` with every app. On `FAIL`, fix the
+   source, never the checks. An app id that "belongs to the default source" needs another id.
+3. Commit only that file, push the branch to the fork, and
+   `gh pr create --repo VladislavEkimtcov/g80-source --title "List <source name>"`. Say in the description what
+   the apps do, what they touch in the car (audio, keys, CAN, network, files outside their own folder), how they
+   were tested (host, emulator, car), and that an agent wrote it and for whom.
+4. Stop there. The maintainer reads and merges; never merge or approve it yourself.
+
+Reviewing such a pull request (the owner's agents): the change must be exactly one file in `community/`. Read the
+app's code before you recommend a merge, and say what you did not check. The owner decides.

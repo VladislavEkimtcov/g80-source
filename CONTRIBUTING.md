@@ -28,6 +28,11 @@ request that a person reviews and merges. Contributors who have been added, and 
    nothing. Changes to safety checks, signing or CI rules need an issue first, so a person can agree to the
    idea before anyone writes code.
 
+## Listing your own apps
+
+Your apps stay in your own repository and your own source. To have that source shown in G80 Apps, open a pull
+request that adds one file to `community/`: [Get your source listed](README.md#get-your-source-listed).
+
 ## If you are a person
 
 - Pull requests are welcome on the same terms: one change, tests run, a plain description. If you keep

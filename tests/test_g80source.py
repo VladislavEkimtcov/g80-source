@@ -77,6 +77,8 @@ class G80SourceTests(unittest.TestCase):
             filename="beta-2.1.0.g80pkg",
         )
         # these tests are about the tool: they start from an empty list, whatever the real one holds
+        for listed in (self.repo_copy / "community").glob("*.json"):
+            listed.unlink()
         index_path = self.repo_copy / "index.json"
         index = json.loads(index_path.read_text(encoding="utf-8"))
         index["packages"] = []
@@ -166,6 +168,7 @@ class G80SourceTests(unittest.TestCase):
         index = json.loads((self.repo_copy / "index.json").read_text(encoding="utf-8"))
         self.assertEqual((index["name"], index["maintainer"], index["packages"]), ("Sam's Apps", "Sam", []))
         g80card.parse_index((self.repo_copy / "index.json").read_bytes())
+        self.assertEqual(list((self.repo_copy / "community").glob("*.json")), [])
         # a second init never overwrites the seed
         again = subprocess.run(
             [sys.executable, str(self.repo_copy / "tools" / "g80source.py"), "init", "--name", "x",
@@ -189,6 +192,64 @@ class G80SourceTests(unittest.TestCase):
         self.assertIn("default source", proc.stderr)
         self.assertEqual((self.repo_copy / "keys" / "g80-source.pub").read_text(encoding="utf-8"), before)
         self.assertFalse((self.tmp_path / "x.seed").exists())
+
+    def _their_source(self, app_id: str = "weather") -> Path:
+        """A third party's published folder: signed index, key, package."""
+        d = self.tmp_path / f"their-{app_id}"
+        d.mkdir()
+        pkg = d / f"{app_id}-3.0.0.g80pkg"
+        shutil.copyfile(self._pack_synthetic_app(
+            app_id=app_id, name="Their App", version="3.0.0", description="x", requires=None,
+            cars=[], media=["sd"], filename=f"their-{app_id}.g80pkg"), pkg)
+        seed = bytes(range(32))
+        raw = json.dumps({"format": 1, "name": "Sam's Apps", "maintainer": "Sam", "updated": "2026-12-30T00:00:00Z",
+                          "packages": [{"id": app_id, "version": "3.0.0", "type": "app",
+                                        "url": f"https://example.invalid/{pkg.name}",
+                                        "sha256": g80card.sha256_file(pkg), "size": pkg.stat().st_size}]}).encode()
+        (d / "index.json").write_bytes(raw)
+        (d / "index.json.minisig").write_text(g80card.sign_minisig(seed, raw), encoding="utf-8")
+        (d / "g80-source.pub").write_text(g80card.pubkey_text(seed), encoding="utf-8")
+        return d
+
+    def _enroll(self, d: Path, url: str = "https://sam.github.io/my-g80-source") -> "subprocess.CompletedProcess[str]":
+        return self._run_cli("enroll", url, "--repo", "https://github.com/sam/app", "--description", "Weather.",
+                             "--local-dir", str(d))
+
+    def test_enroll_check_sign_a_third_party_source(self) -> None:
+        d = self._their_source()
+        proc = self._enroll(d)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        f = self.repo_copy / "community" / "sam-my-g80-source.json"
+        entry = json.loads(f.read_text(encoding="utf-8"))
+        self.assertEqual((entry["name"], entry["maintainer"], entry["url"]),
+                         ("Sam's Apps", "Sam", "https://sam.github.io/my-g80-source/"))
+        proc = self._run_cli("sign", extra_env={"G80_INDEX_SEED": _read_test_seed_hex()})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        listed = g80card.verify_and_parse_community(
+            (self.repo_copy / "community.json").read_bytes(),
+            (self.repo_copy / "community.json.minisig").read_text(encoding="utf-8"), _read_test_pub_text())
+        self.assertEqual(listed["sources"], [entry])
+        # signed by another key than the listed one: refused
+        (d / "index.json.minisig").write_text(
+            g80card.sign_minisig(bytes(32), (d / "index.json").read_bytes()), encoding="utf-8")
+        proc = self._run_cli("community-check", f.name, "--local-dir", str(d))
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("key id mismatch", proc.stdout)
+        # a broken file fails even the offline check, which guards publishing
+        f.write_text("{}", encoding="utf-8")
+        self.assertEqual(self._run_cli("community-check", "--offline").returncode, 1)
+
+    def test_a_listed_source_cannot_use_an_id_of_the_default_source(self) -> None:
+        proc = self._run_cli("add", str(self.alpha_pkg), "--url", "https://example.invalid/alpha-1.0.0.g80pkg")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        proc = self._enroll(self._their_source("alpha"))
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("belongs to the default source", proc.stdout)
+
+    def test_the_default_source_cannot_be_enrolled(self) -> None:
+        proc = self._enroll(self._their_source(), "https://VladislavEkimtcov.github.io/g80-source/")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("default source", proc.stdout)
 
     def test_empty_check_offline(self) -> None:
         proc = self._run_cli("check", "--offline")

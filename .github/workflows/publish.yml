@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout g80-source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Checkout g80-platform
         uses: actions/checkout@v4
@@ -33,6 +35,19 @@ jobs:
 
       - name: Verify index and packages
         run: G80_PLATFORM=platform python3 tools/g80source.py check
+
+      # Third-party sources: the rules for every entry, and a full check (key, apps, ids, downloads) of the
+      # entries this pull request adds or changes. Somebody else's source being down fails only their own.
+      - name: Check the third-party sources in this pull request
+        env:
+          G80_PLATFORM: platform
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          python3 tools/g80source.py community-check --offline
+          git diff -z --name-only --diff-filter=d "$BASE...HEAD" -- 'community/*.json' > /tmp/changed
+          if [ -s /tmp/changed ]; then
+            xargs -0 python3 tools/g80source.py community-check -- < /tmp/changed
+          fi
 
   publish:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -68,7 +83,10 @@ jobs:
       - name: Verify index and packages
         run: G80_PLATFORM=platform python3 tools/g80source.py check
 
-      - name: Sign index.json
+      - name: Check the list of third-party sources
+        run: G80_PLATFORM=platform python3 tools/g80source.py community-check --offline
+
+      - name: Sign index.json and community.json
         env:
           G80_INDEX_SEED: ${{ secrets.G80_INDEX_SEED }}
           G80_PLATFORM: platform
@@ -86,7 +104,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site
-          cp index.json index.json.minisig _site/
+          cp index.json index.json.minisig community.json community.json.minisig _site/
           if [ -f keys/g80-source.pub ]; then
             cp keys/g80-source.pub _site/
           fi

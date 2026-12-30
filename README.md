@@ -9,7 +9,9 @@ A G80 Apps source is a static HTTPS directory (here, GitHub Pages) serving two f
 - `index.json`: the list of available `.g80pkg` releases (`g80.core` and apps), their sizes, SHA-256 hashes, compatibility metadata, and release asset URLs.
 - `index.json.minisig`: an Ed25519 minisign signature over `index.json`, verified by **G80 Apps Installer** before any package is shown or installed.
 
-The default source and its public key (`keys/g80-source.pub`) ship with the installer. Any additional source added by a car owner uses trust on first use:
+The default source and its public key (`keys/g80-source.pub`) ship with the installer. Other people's sources are off by default. An owner turns on one from the list of
+third-party sources (`community.json`, spec 91 §5; its key is pinned from the list) or adds one by address
+(trust on first use):
 
 > *"Apps from this source can change anything in your car. Only add sources you trust."*
 
@@ -69,13 +71,43 @@ your source's address in **G80 Apps → Sources**, see its name and key ID, and 
 
 Everything runs on Python 3.9+ with the standard library and a `g80-platform` checkout; nothing to install.
 
+## Get your source listed
+
+G80 Apps shows a list of **third-party sources** in its Sources screen, so owners can find your apps without
+typing an address. Everything on that list is off until an owner turns it on, and the app tells them that the
+code has not been reviewed and should be read first. The list is the [`community/`](community/) folder of
+**this** repository, one file per source.
+
+1. Have your own source published with at least one app (the steps above), and the apps' code in a public
+   repository.
+2. Fork `VladislavEkimtcov/g80-source`, clone the fork next to `g80-platform`, make a branch, and run:
+
+   ```bash
+   python3 tools/g80source.py enroll https://<you>.github.io/my-g80-source/ \
+     --repo https://github.com/<you>/<your-app> --description "One plain sentence about your apps."
+   ```
+
+   It takes the name, maintainer and key from your published source, writes `community/<you>-my-g80-source.json`
+   and checks what an owner would get.
+3. Commit that one file and open a pull request against `main`. The same check runs there, and the maintainer
+   decides.
+
+What is checked: the source is signed by the listed key, lists only apps (never `g80.core`), every package
+downloads and matches its hash, and no app id is one the default source already uses. Later releases need no
+new pull request: publish them in your own source. A new key or address does.
+
+Listing is a convenience, not an endorsement, and the maintainer may remove a source at any time. Owners who
+already turned it on keep it until they remove it themselves.
+
 ## CLI & Tests
 
 ```bash
 python3 tools/g80source.py check [--offline]
 python3 tools/g80source.py add <url-or-local-path> [--url <public-url>] [--description <text>]
 python3 tools/g80source.py remove <id> [<version>]
-python3 tools/g80source.py sign
+python3 tools/g80source.py sign          # index.json, and community.json built from community/
+python3 tools/g80source.py enroll <source-url> --repo <url> --description <text>   # community/<name>.json
+python3 tools/g80source.py community-check [--offline] [<file>...]
 python3 tools/g80source.py init --name <name> [--maintainer <you>] [--seed-out <file>]   # your own copy only
 python3 tests/test_g80source.py
 ```
