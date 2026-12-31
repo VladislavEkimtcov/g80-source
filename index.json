@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-31T16:59:59Z",
+  "updated": "2026-12-31T17:56:00Z",
   "packages": [
     {
       "id": "broadsheet",
@@ -253,6 +253,25 @@
       "description": "Apple CarPlay over USB for the Genesis G80."
     },
     {
+      "id": "carplay",
+      "name": "CarPlay",
+      "version": "1.13.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-carplay/releases/download/v1.13.0/carplay-1.13.0.g80pkg",
+      "sha256": "d99b369613b3dd0d2731f61872480cb33023b3e9e59af90ba6c720222b05942b",
+      "size": 550641,
+      "requires": {
+        "core": ">=1.21.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd"
+      ],
+      "description": "Apple CarPlay over USB for the Genesis G80."
+    },
+    {
       "id": "diag",
       "name": "Diagnostics",
       "version": "0.1.4",
@@ -480,6 +499,20 @@
       "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.21.1/g80.core-1.21.1.g80pkg",
       "sha256": "14497439b9925d6adbf587197a953452751e1d2fcdb28cf8947a098d9bf62a20",
       "size": 255155,
+      "cars": [],
+      "media": [
+        "sd",
+        "usb"
+      ]
+    },
+    {
+      "id": "g80.core",
+      "name": "G80 Core",
+      "version": "1.23.0",
+      "type": "system",
+      "url": "https://github.com/VladislavEkimtcov/g80-platform/releases/download/v1.23.0/g80.core-1.23.0.g80pkg",
+      "sha256": "5fb2f7e193793f85ff6e0e0e73392ff7c575a1d21391ad0e9a8da00523bc645f",
+      "size": 286288,
       "cars": [],
       "media": [
         "sd",
