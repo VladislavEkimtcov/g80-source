@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-31T09:56:04Z",
+  "updated": "2026-12-31T16:59:59Z",
   "packages": [
     {
       "id": "broadsheet",
@@ -654,6 +654,26 @@
       "url": "https://github.com/VladislavEkimtcov/g80-app-surround/releases/download/v0.9.0/surround-0.9.0.g80pkg",
       "sha256": "33589f6638e0951e2df959adf900930fa8405e06550db6c4322e0ae74131e4b8",
       "size": 777819,
+      "requires": {
+        "core": ">=1.11.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "5.1 albums from the card through the car's own amplifier, with covers, Cover Flow and a sound check."
+    },
+    {
+      "id": "surround",
+      "name": "Surround",
+      "version": "0.12.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-surround/releases/download/v0.12.0/surround-0.12.0.g80pkg",
+      "sha256": "ad5b7ea217bd2f722b7ff4ce62d4fe50539bee56b57fcf3a37e304a9336128f1",
+      "size": 840040,
       "requires": {
         "core": ">=1.11.0"
       },
