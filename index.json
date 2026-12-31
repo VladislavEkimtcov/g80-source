@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-30T08:57:16Z",
+  "updated": "2026-12-31T03:41:37Z",
   "packages": [
     {
       "id": "broadsheet",
@@ -525,6 +525,26 @@
         "usb"
       ],
       "description": "20 Questions: think of a thing, the car guesses it."
+    },
+    {
+      "id": "soundlab",
+      "name": "Sound Lab",
+      "version": "0.1.0",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-soundlab/releases/download/v0.1.0/soundlab-0.1.0.g80pkg",
+      "sha256": "b3231137e26f63c5f483b3b2a66d2a9063ba8610eacc832abb13a99513609e00",
+      "size": 5206751,
+      "requires": {
+        "core": ">=1.17.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd",
+        "usb"
+      ],
+      "description": "Measures the car's sound: test sounds through the whole audio path, every sound setting logged, recorded by an Android phone."
     },
     {
       "id": "surround",
