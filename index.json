@@ -2,7 +2,7 @@
   "format": 1,
   "name": "G80 Apps",
   "maintainer": "Vladislav Ekimtcov",
-  "updated": "2026-12-31T21:23:22Z",
+  "updated": "2027-01-02T14:23:50Z",
   "packages": [
     {
       "id": "androidauto",
@@ -41,6 +41,25 @@
         "sd"
       ],
       "description": "Wired Android Auto over USB for the Genesis G80."
+    },
+    {
+      "id": "androidauto",
+      "name": "Android Auto (Beta)",
+      "version": "0.1.2",
+      "type": "app",
+      "url": "https://github.com/VladislavEkimtcov/g80-app-androidauto/releases/download/v0.1.2/androidauto-0.1.2.g80pkg",
+      "sha256": "61a8ce77528fe1b17503a49e19dca784b531f156d4f0deb4bafb1216606f3161",
+      "size": 243238,
+      "requires": {
+        "core": ">=1.21.0"
+      },
+      "cars": [
+        "DH.USA.SOP.10.031"
+      ],
+      "media": [
+        "sd"
+      ],
+      "description": "Wired Android Auto over USB for the Genesis G80 (Beta). Please report bugs on GitHub Issues."
     },
     {
       "id": "broadsheet",
